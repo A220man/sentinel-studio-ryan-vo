@@ -324,16 +324,29 @@ async def me(request: Request) -> dict:
             decoded = jose_jwt.decode(
                 id_token_cookie,
                 settings.keycloak_client_secret or "secret",
-                algorithms=["HS256", "RS256"],
+                algorithms=["RS256"],
             )
+            token_roles = decoded.get("realm_access", {}).get("roles", [])
+            # Map Keycloak roles to application roles
+            role_map = {"viewer": "viewer", "operator": "operator", "admin": "admin"}
+            user_roles = [role_map.get(r, "viewer") for r in token_roles]
+            # Ensure viewer is always included as minimum
+            if "viewer" not in user_roles:
+                user_roles = ["viewer"] + user_roles
             userinfo = {
                 "sub": decoded.get("sub", "unknown"),
                 "email": decoded.get("email", "unknown"),
                 "name": decoded.get("name", "Unknown User"),
-                "roles": decoded.get("realm_access", {}).get("roles", ["viewer"]),
+                "roles": user_roles,
             }
         except Exception:
-            pass  # Keep defaults on decode failure
+            # Keep defaults on decode failure
+            userinfo = {
+                "sub": "unknown",
+                "email": "unknown",
+                "name": "Unknown User",
+                "roles": ["viewer"],
+            }
     return {
         "authenticated": True,
         "userinfo": userinfo,
