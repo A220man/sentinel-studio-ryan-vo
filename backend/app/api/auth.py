@@ -47,6 +47,26 @@ async def login(
     code_verifier = generate_code_verifier()
     code_challenge = generate_code_challenge(code_verifier)
 
+    # Build authorization URL with PKCE
+    redirect_uri = f"{settings.server_url}/auth/callback"
+
+    if keycloak:
+        # Use Keycloak to build full authorization URL
+        state = (
+            request.cookies.get("auth_state")
+            or __import__("base64").urlsafe_b64encode(
+                __import__("secrets").token_bytes(16)
+            ).rstrip(b"=").decode("ascii")
+        )
+        auth_url = keycloak.authorize_url(redirect_uri, state, code_challenge)
+    else:
+        # Keycloak not configured - return PKCE params for manual setup
+        state = __import__("base64").urlsafe_b64encode(
+            __import__("secrets").token_bytes(16)
+        ).rstrip(b"=").decode("ascii")
+        # Construct a minimal authorization URL without Keycloak
+        auth_url = f"{redirect_uri}?response_type=code&client_id=sentinel-frontend&state={state}&code_challenge={code_challenge}&code_challenge_method=S256&scope=openid%20profile%20email"
+
     # Store code verifier in HttpOnly cookie for callback
     # 1-year expiry
     max_age = 365 * 24 * 60 * 60
@@ -60,36 +80,24 @@ async def login(
         path="/auth/callback",
     )
 
-    # Build authorization URL with PKCE
-    redirect_uri = f"{settings.server_url}/auth/callback"
+    # Store state in HttpOnly cookie for CSRF protection
+    # 1-hour expiry
+    state_max_age = 3600
+    response.set_cookie(
+        key="auth_state",
+        value=state,
+        httponly=True,
+        secure=not settings.DEBUG,
+        samesite="lax",
+        max_age=state_max_age,
+        path="/",
+    )
 
-    if keycloak:
-        # Use Keycloak to build full authorization URL
-        state = (
-            request.cookies.get("auth_state")
-            or __import__("base64").urlsafe_b64encode(
-                __import__("secrets").token_bytes(16)
-            ).rstrip(b"=").decode("ascii")
-        )
-        auth_url = keycloak.authorize_url(redirect_uri, state, code_challenge)
-        return {
-            "authorization_url": auth_url,
-            "state": state,
-            "code_challenge": code_challenge,
-        }
-    else:
-        # Keycloak not configured - return PKCE params for manual setup
-        state = __import__("base64").urlsafe_b64encode(
-            __import__("secrets").token_bytes(16)
-        ).rstrip(b"=").decode("ascii")
-        # Construct a minimal authorization URL without Keycloak
-        auth_url = f"{redirect_uri}?response_type=code&client_id=sentinel-frontend&state={state}&code_challenge={code_challenge}&code_challenge_method=S256&scope=openid%20profile%20email"
-        return {
-            "authorization_url": auth_url,
-            "state": state,
-            "code_challenge": code_challenge,
-            "note": "Keycloak not configured - PKCE parameters generated for manual setup"
-        }
+    return {
+        "authorization_url": auth_url,
+        "state": state,
+        "code_challenge": code_challenge,
+    }
 
 
 @router.get("/callback")
@@ -109,6 +117,14 @@ async def auth_callback(
     stored_verifier = request.cookies.get("pkce_code_verifier")
     # Get state from query
     state = request.query_params.get("state", "")
+
+    # Verify state from HttpOnly cookie for CSRF protection
+    stored_state = request.cookies.get("auth_state")
+    if stored_state and stored_state != state:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid state parameter - possible CSRF attack",
+        )
 
     if not code:
         raise HTTPException(
