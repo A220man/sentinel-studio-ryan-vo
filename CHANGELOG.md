@@ -1,8 +1,15 @@
 # Changelog
 
+## 1.11.0 — work-in-progress checkpoint
+
+Partial code published for continued development. Known issues: STATUS.md.
+
 ## 1.10.0 — work-in-progress checkpoint
 
 Partial code published for continued development. Known issues: STATUS.md.
+
+### Fixed
+- Fixed PKCE code_verifier cookie path in `backend/app/api/auth.py:80` — changed from `path="/auth/callback"` to `path="/"` to ensure the PKCE verifier cookie is sent by the browser to the callback endpoint (`/api/v1/auth/callback`). Without this fix, the OIDC authorization code flow with PKCE would fail in production browser contexts.
 
 ## 1.9.0 — work-in-progress checkpoint
 

@@ -77,7 +77,7 @@ async def login(
         secure=not settings.DEBUG,
         samesite="lax",
         max_age=max_age,
-        path="/auth/callback",
+        path="/",
     )
 
     # Store state in HttpOnly cookie for CSRF protection
