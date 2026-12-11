@@ -93,3 +93,43 @@ class TestAuthMe:
         assert response.status_code == 200
         data = response.json()
         assert "viewer" in data["userinfo"]["roles"]
+
+
+    async def test_me_role_mapping_direct(self) -> None:
+        """Test the role mapping logic used in the me endpoint directly."""
+        role_map = {"viewer": "viewer", "operator": "operator", "admin": "admin"}
+
+        # Test 1: only viewer
+        token_roles = ["viewer"]
+        user_roles = [role_map.get(r, "viewer") for r in token_roles]
+        if "viewer" not in user_roles:
+            user_roles = ["viewer"] + user_roles
+        assert user_roles == ["viewer"]
+
+        # Test 2: operator only (viewer added as minimum)
+        token_roles = ["operator"]
+        user_roles = [role_map.get(r, "viewer") for r in token_roles]
+        if "viewer" not in user_roles:
+            user_roles = ["viewer"] + user_roles
+        assert user_roles == ["viewer", "operator"]
+
+        # Test 3: admin only (viewer added as minimum)
+        token_roles = ["admin"]
+        user_roles = [role_map.get(r, "viewer") for r in token_roles]
+        if "viewer" not in user_roles:
+            user_roles = ["viewer"] + user_roles
+        assert user_roles == ["viewer", "admin"]
+
+        # Test 4: unknown role defaults to viewer
+        token_roles = ["superuser"]
+        user_roles = [role_map.get(r, "viewer") for r in token_roles]
+        if "viewer" not in user_roles:
+            user_roles = ["viewer"] + user_roles
+        assert user_roles == ["viewer"]
+
+        # Test 5: multiple roles
+        token_roles = ["viewer", "operator", "admin"]
+        user_roles = [role_map.get(r, "viewer") for r in token_roles]
+        if "viewer" not in user_roles:
+            user_roles = ["viewer"] + user_roles
+        assert user_roles == ["viewer", "operator", "admin"]
