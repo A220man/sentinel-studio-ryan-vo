@@ -84,6 +84,10 @@ Acceptance:
 - Role-based access (viewer/operator/admin)
 - Session management with HttpOnly cookies
 
+Implementation: `backend/app/api/auth.py`, `backend/app/services/auth.py`, `backend/app/core/pkce.py`, `backend/app/core/config.py`
+
+Tests: `backend/tests/test_auth.py`
+
 ### docker-compose — Docker Compose with Keycloak
 
 Status: done
