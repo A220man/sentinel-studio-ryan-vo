@@ -77,7 +77,7 @@ Tests: `backend/tests/test_history.py`, `frontend/src/components/HistoryPanel.te
 
 ### auth-oidc — OIDC/Keycloak Authentication
 
-Status: in_progress
+Status: done
 
 Acceptance:
 - Authorization code flow with PKCE
